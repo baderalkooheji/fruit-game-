@@ -25,13 +25,20 @@ Everything below is custom C#, going beyond XR Interaction Toolkit's default gra
 | **Game Manager** (`GameManager.cs`) | Singleton state machine (Menu / Playing / GameOver), timer, combo window, misses, PlayerPrefs best score. Exposes UnityEvents for the Inspector and C# events for code, so the UI is fully decoupled. |
 | **Diegetic UI** (`StartTarget.cs`, `GameHUD.cs`, `ScorePopup.cs`) | No laser-pointer menus: you **shoot a melon to start**. World-space scoreboard, floating score popups that face the player and stay upright. |
 | **Utilities** (`Utils.cs`) | `IArrowTarget` interface, cached `XRHaptics` helper on `HapticImpulsePlayer`, Rigidbody helpers compatible with Unity 2022 (`velocity`) and Unity 6 (`linearVelocity`). |
-| **Editor tooling** (`FruitArcherProjectSetup.cs`) | One-click menu that creates the project's physics layers and collision matrix. |
+| **Editor tooling** (`FruitArcherProjectSetup.cs`, `FruitArcherSceneBuilder.cs`) | One-click menus that create the physics layers and collision matrix, and build every prefab and the whole playable scene with all Inspector references wired through `SerializedObject`. |
 
 ## VR Comfort and Performance (design goals)
 - Stationary experience: no locomotion, no forced camera movement (bomb feedback is haptic, never camera shake).
 - All text at least 2 m from the player, outlined for readability.
 - Physics layers (Player, Bow, Fruit, Debris, Environment) so fruit debris never hits the player.
 - URP mobile settings, static batching, GPU instancing and foveated rendering, targeting 72 FPS on Quest 2.
+
+## Quick Start (one-click scene builder)
+1. Create a Unity 6 project with the **Universal 3D** template and copy this repo's `Assets/_Project` into it.
+2. Install **XR Interaction Toolkit 3.x** and import its **Starter Assets** sample. Enable **OpenXR** with the **Meta Quest** feature group and run **Project Validation → Fix All**.
+3. Run **Window → TextMeshPro → Import TMP Essential Resources**.
+4. Run **Tools → Fruit Archer → Build Prototype Scene**. It creates the layers, materials, prefabs and the Main scene with every reference wired, and applies Quest player settings.
+5. Connect your Quest with Link and press **Play**.
 
 ## Controls
 | Action | Input |
@@ -55,7 +62,7 @@ Assets/_Project/
   Scripts/Bow       Bow, Arrow
   Scripts/Gameplay  Fruit, FruitLauncher
   Scripts/UI        StartTarget, ScorePopup, GameHUD
-  Scripts/Editor    FruitArcherProjectSetup
+  Scripts/Editor    FruitArcherProjectSetup, FruitArcherSceneBuilder
   Scripts/Debug     TestTarget, FpsCounter, GameManagerDebugInput
 ```
 
