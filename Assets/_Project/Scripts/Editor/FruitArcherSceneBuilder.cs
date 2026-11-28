@@ -79,22 +79,40 @@ namespace FruitArcher.EditorTools
         [MenuItem("Tools/Fruit Archer/Build Prototype Scene", priority = 0)]
         public static void BuildPrototypeScene()
         {
+            Build(true);
+        }
+
+        /// <summary>
+        /// Same as the menu item, but never opens a dialog (for automation and command-line use).
+        /// Returns true when the scene was built. Problems are written to the Console.
+        /// </summary>
+        public static bool BuildPrototypeSceneSilent()
+        {
+            return Build(false);
+        }
+
+        private static bool interactiveBuild = true;
+
+        private static bool Build(bool interactive)
+        {
+            interactiveBuild = interactive;
+
             if (!CheckPrerequisites(out GameObject rigPrefab, out TMP_FontAsset font))
             {
-                return;
+                return false;
             }
 
-            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+            if (interactive && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
             {
-                return;
+                return false;
             }
 
-            if (File.Exists(ScenePath) &&
+            if (interactive && File.Exists(ScenePath) &&
                 !EditorUtility.DisplayDialog("Fruit Archer",
                     $"{ScenePath} already exists and will be replaced. Prefabs and materials will also be rebuilt.",
                     "Rebuild", "Cancel"))
             {
-                return;
+                return false;
             }
 
             try
@@ -103,7 +121,7 @@ namespace FruitArcher.EditorTools
                 FruitArcherProjectSetup.SetupLayersAndPhysics();
                 if (!ResolveLayers(out Layers layers))
                 {
-                    return;
+                    return false;
                 }
 
                 ShowProgress("Folders", 0.1f);
@@ -111,6 +129,14 @@ namespace FruitArcher.EditorTools
                 EnsureFolder(FruitDir);
                 EnsureFolder(UiDir);
                 EnsureFolder(ScenesDir);
+
+                // Open the new scene FIRST: opening a scene unloads unused assets, which would
+                // invalidate references to prefabs and materials created before it.
+                Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+                if (!CheckPrerequisites(out rigPrefab, out font))
+                {
+                    return false;
+                }
 
                 ShowProgress("Materials", 0.15f);
                 Mats mats = CreateMaterials(font);
@@ -138,7 +164,7 @@ namespace FruitArcher.EditorTools
                 ScorePopup popupPrefab = BuildScorePopupPrefab(mats, font);
 
                 ShowProgress("Main scene", 0.75f);
-                BuildScene(rigPrefab, mats, font, layers, bowPrefab, fruitPrefabs, bombPrefab, popupPrefab);
+                BuildScene(scene, rigPrefab, mats, font, layers, bowPrefab, fruitPrefabs, bombPrefab, popupPrefab);
 
                 ShowProgress("Player settings", 0.95f);
                 ApplyQuestPlayerSettings();
@@ -150,13 +176,19 @@ namespace FruitArcher.EditorTools
                 EditorUtility.ClearProgressBar();
             }
 
-            EditorUtility.DisplayDialog("Fruit Archer",
-                "Prototype scene built.\n\n" +
-                "1. Connect your Quest with Link.\n" +
-                "2. Press Play.\n" +
-                "3. Grab the bow on the table, draw with your other hand and shoot the melon.\n\n" +
-                "Check the Console for any warnings.",
-                "OK");
+            Debug.Log("[Fruit Archer] Prototype scene built at " + ScenePath);
+            if (interactive)
+            {
+                EditorUtility.DisplayDialog("Fruit Archer",
+                    "Prototype scene built.\n\n" +
+                    "1. Connect your Quest with Link.\n" +
+                    "2. Press Play.\n" +
+                    "3. Grab the bow on the table, draw with your other hand and shoot the melon.\n\n" +
+                    "Check the Console for any warnings.",
+                    "OK");
+            }
+
+            return true;
         }
 
         [MenuItem("Tools/Fruit Archer/Apply Quest Player Settings", priority = 20)]
@@ -561,10 +593,9 @@ namespace FruitArcher.EditorTools
         // Scene
         // =====================================================================
 
-        private static void BuildScene(GameObject rigPrefab, Mats mats, TMP_FontAsset font, Layers layers, Bow bowPrefab,
-            Fruit[] fruitPrefabs, Fruit bombPrefab, ScorePopup popupPrefab)
+        private static void BuildScene(Scene scene, GameObject rigPrefab, Mats mats, TMP_FontAsset font, Layers layers,
+            Bow bowPrefab, Fruit[] fruitPrefabs, Fruit bombPrefab, ScorePopup popupPrefab)
         {
-            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
             // ---------- Lighting ----------
             RenderSettings.skybox = AssetDatabase.GetBuiltinExtraResource<Material>("Default-Skybox.mat");
@@ -1120,7 +1151,11 @@ namespace FruitArcher.EditorTools
         private static void Fail(string message)
         {
             EditorUtility.ClearProgressBar();
-            EditorUtility.DisplayDialog("Fruit Archer", message, "OK");
+            if (interactiveBuild)
+            {
+                EditorUtility.DisplayDialog("Fruit Archer", message, "OK");
+            }
+
             Debug.LogError($"[Fruit Archer] {message}");
         }
     }
